@@ -24,6 +24,14 @@
 - Log templates are ranked by the size of the change in either direction, so a service going quiet ranks as high as a new error. A template never seen before counts as one line per 12 minutes.
 - Worst-case outputs on Train Ticket are about 660–670 tokens (rough estimate, characters / 4), slightly over the 600 target, accepted to avoid hiding rows.
 
+## Models and scope (changed from the roadmap)
+- Deadline cut to 3–4 days, so free Gemini (about 500 requests a day) was too slow. Mistral's free API refused every model (no active subscription).
+- Agents run on NVIDIA's hosted API (build.nvidia.com, free, about 40 requests a minute reported, no published daily cap).
+  Primary: `mistralai/mistral-large-4-1t-a52b`. Backup: `minimaxai/minimax-m3.1-flash`. Both made a correct tool call in a smoke test; GLM 5.3 Flash and Kimi K3.1 Pro timed out. The model pilot on 10 dev cases picks one, and it is never mixed within a comparison.
+- Judge stays `openai/gpt-oss-120b` on Groq free (30 rpm, 1K rpd, 8K tpm, 200K tokens a day), a different family from the agents.
+- Mistral Large 4 writes a short hidden reasoning step before answering, so calls need a generous `max_tokens`.
+- Core study: all methods on dev and Test A. Test B, the HTML report and the optional extras are dropped; about 40–60 hand-labelled claims instead of 150.
+
 ## Baselines
 - B1 (BARO) and B2 (multi-source BARO) copy RCAEval's `main.py` exactly: drop `_latency-50`, ffill, 600 metric rows and 40 log/trace bins each side of the alert, `dk_select_useful=False`. This keeps `redis_diskio`, which often ranks first; we report that as is rather than weaken the baseline.
 - Log and trace series for B2 are built with RCAEval's own `derive.log_series` and `derive.trace_series`.

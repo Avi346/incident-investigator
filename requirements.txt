@@ -1,4 +1,4 @@
-pandas
+﻿pandas
 pyarrow
 duckdb
 huggingface_hub
@@ -6,6 +6,6 @@ drain3
 scikit-learn
 RCAEval
 pytest
-google-genai
 groq
 python-dotenv
+requests

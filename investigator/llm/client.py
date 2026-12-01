@@ -2,25 +2,27 @@ import datetime
 import hashlib
 import json
 import os
+import threading
 import time
 
+import requests
 from dotenv import load_dotenv
-from google import genai
-from google.genai import types
 from groq import Groq
 
 load_dotenv()
 CACHE_DIR = "data/llm_cache"
 USAGE_FILE = "data/llm_usage.json"
-gemini = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
+NVIDIA_KEY = os.environ["NVIDIA_API_KEY"]
 groq = Groq(api_key=os.environ["GROQ_API_KEY"])
 
-# free-tier limits; Gemini numbers are from the roadmap until checked in AI Studio
+# free-tier limits; NVIDIA publishes none, 40 rpm is the commonly reported cap
 LIMITS = {
-    "gemini": {"rpm": 10, "rpd": 500, "tpm": 250_000, "tpd": 10**9},
+    "nvidia": {"rpm": 40, "rpd": 10**9, "tpm": 10**9, "tpd": 10**9},
     "groq": {"rpm": 30, "rpd": 1000, "tpm": 8000, "tpd": 200_000},
 }
-recent = {"gemini": [], "groq": []}
+recent = {"nvidia": [], "groq": []}
+lock = threading.Lock()
 
 
 class QuotaExhausted(Exception):
@@ -35,54 +37,71 @@ def load_usage(provider):
 
 def wait_for_slot(provider, expected_tokens):
     limits = LIMITS[provider]
-    _, today = load_usage(provider)
-    if today["requests"] >= limits["rpd"] or today["tokens"] + expected_tokens > limits["tpd"]:
-        raise QuotaExhausted(f"{provider} daily limit reached: {today}")
     while True:
-        now = time.time()
-        recent[provider] = [(t, n) for t, n in recent[provider] if now - t < 60]
-        used = sum(n for _, n in recent[provider])
-        if len(recent[provider]) < limits["rpm"] and used + expected_tokens <= limits["tpm"]:
-            return
+        with lock:
+            _, today = load_usage(provider)
+            if today["requests"] >= limits["rpd"] or today["tokens"] + expected_tokens > limits["tpd"]:
+                raise QuotaExhausted(f"{provider} daily limit reached: {today}")
+            now = time.time()
+            recent[provider] = [(t, n) for t, n in recent[provider] if now - t < 60]
+            used = sum(n for _, n in recent[provider])
+            if len(recent[provider]) < limits["rpm"] and used + expected_tokens <= limits["tpm"]:
+                recent[provider].append((now, expected_tokens))
+                return
         time.sleep(1)
 
 
 def record(provider, tokens):
-    recent[provider].append((time.time(), tokens))
-    usage, today = load_usage(provider)
-    today["requests"] += 1
-    today["tokens"] += tokens
-    os.makedirs("data", exist_ok=True)
-    json.dump(usage, open(USAGE_FILE, "w"), indent=1)
+    with lock:
+        usage, today = load_usage(provider)
+        today["requests"] += 1
+        today["tokens"] += tokens
+        os.makedirs("data", exist_ok=True)
+        json.dump(usage, open(USAGE_FILE, "w"), indent=1)
 
 
 def with_retries(send):
-    for attempt in range(4):
+    for attempt in range(5):
         try:
             return send()
         except Exception as e:
-            if attempt == 3 or not ("429" in str(e) or "rate" in str(e).lower()):
+            text = str(e).lower()
+            retry = "429" in text or "rate" in text or "timed out" in text or "502" in text or "503" in text
+            if attempt == 4 or not retry:
                 raise
-            time.sleep(20 * (attempt + 1))
+            time.sleep(15 * (attempt + 1))
 
 
 def cache_path(model, request):
-    text = json.dumps({"model": model, "request": request}, sort_keys=True, default=str)
+    text = json.dumps({"model": model, "request": request}, sort_keys=True)
     return f"{CACHE_DIR}/{hashlib.sha256(text.encode()).hexdigest()}.json"
 
 
-def call_gemini(model, contents, config):
-    request = {"contents": [c.model_dump(exclude_none=True) for c in contents],
-               "config": config.model_dump(exclude_none=True)}
+def save(path, model, request, response):
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    with open(path, "w") as f:
+        json.dump({"model": model, "request": request, "response": response}, f)
+
+
+def post_nvidia(body):
+    r = requests.post(NVIDIA_URL, headers={"Authorization": f"Bearer {NVIDIA_KEY}"}, json=body, timeout=180)
+    r.raise_for_status()
+    return r.json()
+
+
+def call_nvidia(model, messages, tools=None, max_tokens=2000):
+    request = {"messages": messages, "tools": tools, "max_tokens": max_tokens}
     path = cache_path(model, request)
     if os.path.exists(path):
-        saved = json.load(open(path))
-        return types.GenerateContentResponse.model_validate(saved["response"])
+        return json.load(open(path))["response"]
 
-    wait_for_slot("gemini", len(json.dumps(request, default=str)) // 4)
-    response = with_retries(lambda: gemini.models.generate_content(model=model, contents=contents, config=config))
-    record("gemini", response.usage_metadata.total_token_count or 0)
-    save(path, model, request, response.model_dump(mode="json", exclude_none=True))
+    wait_for_slot("nvidia", 0)
+    body = {"model": model, "messages": messages, "temperature": 0, "max_tokens": max_tokens}
+    if tools:
+        body["tools"] = tools
+    response = with_retries(lambda: post_nvidia(body))
+    record("nvidia", response.get("usage", {}).get("total_tokens", 0))
+    save(path, model, request, response)
     return response
 
 
@@ -100,17 +119,10 @@ def call_groq(model, messages, **options):
     return response
 
 
-def save(path, model, request, response):
-    os.makedirs(CACHE_DIR, exist_ok=True)
-    with open(path, "w") as f:
-        json.dump({"model": model, "request": request, "response": response}, f)
-
-
 if __name__ == "__main__":
-    contents = [types.Content(role="user", parts=[types.Part(text="Reply with one word: ready")])]
-    config = types.GenerateContentConfig(temperature=0)
-    print("gemini:", repr(call_gemini("gemini-3.5-flash-lite", contents, config).text))
-
-    reply = call_groq("openai/gpt-oss-120b", [{"role": "user", "content": "Reply with one word: ready"}], max_tokens=200)
-    print("groq:", repr(reply["choices"][0]["message"]["content"]), reply["usage"]["total_tokens"], "tokens")
+    messages = [{"role": "user", "content": "Reply with one word: ready"}]
+    for attempt in range(2):
+        start = time.time()
+        reply = call_nvidia("mistralai/mistral-large-4-1t-a52b", messages)
+        print("nvidia:", repr(reply["choices"][0]["message"]["content"]), f"{time.time() - start:.2f}s")
     print(json.load(open(USAGE_FILE)))
