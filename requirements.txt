@@ -2,3 +2,4 @@ pandas
 pyarrow
 duckdb
 huggingface_hub
+drain3
