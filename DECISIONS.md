@@ -17,6 +17,13 @@
 - Trace status codes are all 0 (Online Boutique) or missing (Train Ticket), so trace error rates are almost always 0. Latency is the useful trace signal.
 - Online Boutique traces cover 7 of 12 services; Train Ticket traces cover 27 of 64.
 
+## Tools
+- `dependency_graph` returns the call map without evidence IDs; with IDs it would pass 1,000 tokens on Train Ticket. Edge evidence comes from `edge_stats`.
+- `list_services` shows signals as letters (m, l, t) to stay small on Train Ticket's 68 services.
+- Log template text is shown without the Java `<*> <*> INFO <*> ---` prefix and cut to 70 characters; the level is its own field.
+- Log templates are ranked by the size of the change in either direction, so a service going quiet ranks as high as a new error. A template never seen before counts as one line per 12 minutes.
+- Worst-case outputs on Train Ticket are about 660–670 tokens (rough estimate, characters / 4), slightly over the 600 target, accepted to avoid hiding rows.
+
 ## Baselines
 - B1 (BARO) and B2 (multi-source BARO) copy RCAEval's `main.py` exactly: drop `_latency-50`, ffill, 600 metric rows and 40 log/trace bins each side of the alert, `dk_select_useful=False`. This keeps `redis_diskio`, which often ranks first; we report that as is rather than weaken the baseline.
 - Log and trace series for B2 are built with RCAEval's own `derive.log_series` and `derive.trace_series`.

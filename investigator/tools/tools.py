@@ -1,6 +1,9 @@
 import json
+import re
 
 from investigator.store.evidence import make_id, resolve_metric
+
+JAVA_PREFIX = re.compile(r"^(<\*> )+(INFO|WARN|ERROR|DEBUG) +(<\*> )?--- (<\*> )?")
 
 MIN_MINUTE, MAX_MINUTE = -12, 11
 METRIC_KINDS = ["cpu", "mem", "disk", "socket", "latency", "error", "other"]
@@ -117,6 +120,55 @@ def edge_stats(con, case_id, service=None, direction="both", signal="latency", s
     ]}
 
 
+def log_rows(con, case_id, start, end, service=None, level=None, pattern=None, k=10):
+    error = check_window(start, end)
+    if error:
+        return {"error": error}
+    if level is not None and level not in ("info", "warn", "error"):
+        return {"error": "level must be 'info', 'warn' or 'error'"}
+    rows = con.execute("""
+        SELECT service, template_id, any_value(template), any_value(level),
+               coalesce(sum(count) FILTER (WHERE minute < 0), 0) / 12 AS before,
+               coalesce(sum(count) FILTER (WHERE minute BETWEEN $start AND $end), 0) / ($end - $start + 1) AS during
+        FROM logs
+        WHERE case_id = $case AND ($service IS NULL OR service = $service) AND ($level IS NULL OR level = $level)
+          AND ($pattern IS NULL OR strpos(lower(template), lower($pattern)) > 0)
+        GROUP BY service, template_id
+        ORDER BY abs(ln(greatest(during, 1 / 12) / greatest(before, 1 / 12))) DESC, service, template_id
+        LIMIT $k
+    """, {"case": case_id, "start": start, "end": end, "service": service, "level": level,
+          "pattern": pattern, "k": k}).fetchall()
+    if not rows:
+        return {"error": "no log templates match these filters"}
+    return {"templates": [
+        {"id": make_id("log", case_id, f"{svc}:{tid}", start, end), "text": JAVA_PREFIX.sub("", text)[:70], "level": lvl,
+         "before": round(before, 1), "during": round(during, 1),
+         "ratio": round(during / max(before, 1 / 12), 2)}
+        for svc, tid, text, lvl, before, during in rows
+    ]}
+
+
+def top_log_templates(con, case_id, service=None, level=None, start=0, end=MAX_MINUTE, k=10):
+    return log_rows(con, case_id, start, end, service=service, level=level, k=min(k, 15))
+
+
+def search_logs(con, case_id, pattern, service=None, start=0, end=MAX_MINUTE, k=10):
+    if not pattern.strip():
+        return {"error": "pattern must not be empty"}
+    return log_rows(con, case_id, start, end, service=service, pattern=pattern, k=min(k, 10))
+
+
+def log_examples(con, case_id, template_id, service=None, n=3):
+    rows = con.execute("""
+        SELECT service, minute, message FROM log_examples
+        WHERE case_id = $case AND template_id = $template AND ($service IS NULL OR service = $service)
+        ORDER BY service, minute LIMIT $n
+    """, {"case": case_id, "template": template_id, "service": service, "n": min(n, 3)}).fetchall()
+    if not rows:
+        return {"error": f"no examples for template {template_id!r}; template ids look like 't12'"}
+    return {"examples": [{"service": svc, "minute": minute, "line": line[:300]} for svc, minute, line in rows]}
+
+
 def tokens(output):
     return len(json.dumps(output)) // 4
 
@@ -128,8 +180,9 @@ if __name__ == "__main__":
         services = list_services(con, case_id)
         graph = dependency_graph(con, case_id)
         print(case_id, len(services["services"]), "services,", tokens(services), "tokens |", len(graph["calls"]), "edges,", tokens(graph), "tokens")
-    print("top 15 edges in Train Ticket:", tokens(edge_stats(con, "c83000", k=15)), "tokens")
-    for row in edge_stats(con, "c93810", k=4)["edges"]:
+    print("top 15 templates in Train Ticket:", tokens(top_log_templates(con, "c83000", k=15)), "tokens")
+    for row in top_log_templates(con, "c93810", k=3)["templates"]:
         print(row)
-    print(edge_stats(con, "c93810", service="checkoutservice", direction="in"))
-    print(edge_stats(con, "c93810", direction="sideways"))
+    print(search_logs(con, "c93810", "failed", k=3))
+    print(log_examples(con, "c93810", "t21", n=2))
+    print(log_examples(con, "c93810", "t9999"))
