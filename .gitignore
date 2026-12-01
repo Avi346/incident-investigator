@@ -11,7 +11,7 @@ venv/
 .pytest_cache/
 
 # Data and caches (RCAEval downloads are large)
-data/raw/
+/data/
 *.duckdb
 *.duckdb.wal
 .cache/
