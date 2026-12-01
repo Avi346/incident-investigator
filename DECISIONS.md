@@ -27,9 +27,15 @@
 ## Models and scope (changed from the roadmap)
 - Deadline cut to 3–4 days, so free Gemini (about 500 requests a day) was too slow. Mistral's free API refused every model (no active subscription).
 - Agents run on NVIDIA's hosted API (build.nvidia.com, free, about 40 requests a minute reported, no published daily cap).
-  Primary: `mistralai/mistral-large-4-1t-a52b`. Backup: `minimaxai/minimax-m3.1-flash`. Both made a correct tool call in a smoke test; GLM 5.3 Flash and Kimi K3.1 Pro timed out. The model pilot on 10 dev cases picks one, and it is never mixed within a comparison.
+  Model: `minimaxai/minimax-m3.1-flash` (Mistral Large 4 was tried first, see below). GLM 5.3 Flash and Kimi K3.1 Pro timed out in a smoke test. One model for every method, never mixed within a comparison.
 - Judge stays `openai/gpt-oss-120b` on Groq free (30 rpm, 1K rpd, 8K tpm, 200K tokens a day), a different family from the agents.
-- Mistral Large 4 writes a short hidden reasoning step before answering, so calls need a generous `max_tokens`.
+- Mistral Large 4 writes a hidden reasoning step before answering that cannot be switched off. On the real incident prompt every call timed out (180 s, 5 tries), so agents use MiniMax M3.1 Flash instead (about 15–80 s a call, valid answers on the first dev cases). `max_tokens` is 4000 to leave room for its reasoning.
+
+## Agents
+- S1 is a plain Python loop instead of LangGraph: same behaviour (model → tools → model), fewer moving parts.
+- Budget per case: 10 LLM calls, 12 tool calls. The model is told the tool budget; extra tool calls in one reply get a "tool budget used up" error. On the last allowed call tools are turned off so it must answer.
+- After a valid answer S1 is asked twice to re-check its evidence; an invalid answer gets the validation error back and one more try.
+- Empty-string tool arguments (e.g. `"service": ""`) are treated as not given.
 - Core study: all methods on dev and Test A. Test B, the HTML report and the optional extras are dropped; about 40–60 hand-labelled claims instead of 150.
 
 ## Baselines

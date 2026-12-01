@@ -1,0 +1,54 @@
+import json
+
+from investigator.agents.common import MODEL, TASK, parse
+from investigator.agents.tool_specs import SPECS, run_tool
+from investigator.llm.client import call_nvidia
+
+MAX_LLM_CALLS = 10
+MAX_TOOL_CALLS = 12
+RECHECKS = 2
+
+START = f"Investigate this incident with the tools. You have at most {MAX_TOOL_CALLS} tool calls in total, so choose them well. When you are sure, give the JSON answer."
+RECHECK = "Re-check your evidence: is each claim supported by the ids you cited? Use tools if needed, then give the full JSON answer again."
+FINAL = "No more tool calls are allowed. Give the JSON answer now."
+
+
+def run(con, case_id, model=MODEL):
+    messages = [{"role": "system", "content": TASK}, {"role": "user", "content": START}]
+    llm_calls = tool_calls = rechecks = tokens = 0
+    diagnosis, error = None, "no answer"
+
+    while llm_calls < MAX_LLM_CALLS:
+        last_call = llm_calls == MAX_LLM_CALLS - 1 or tool_calls >= MAX_TOOL_CALLS
+        if last_call and messages[-1]["role"] == "tool":
+            messages.append({"role": "user", "content": FINAL})
+        response = call_nvidia(model, messages, tools=None if last_call else SPECS, max_tokens=4000)
+        llm_calls += 1
+        tokens += response.get("usage", {}).get("total_tokens", 0)
+        message = response["choices"][0]["message"]
+        calls = message.get("tool_calls") or []
+        messages.append({"role": "assistant", "content": message.get("content") or "", **({"tool_calls": calls} if calls else {})})
+
+        if calls:
+            for call in calls:
+                if tool_calls < MAX_TOOL_CALLS:
+                    tool_calls += 1
+                    result = run_tool(con, case_id, call["function"]["name"], call["function"]["arguments"])
+                else:
+                    result = {"error": "tool budget used up"}
+                messages.append({"role": "tool", "tool_call_id": call["id"], "content": json.dumps(result)})
+            continue
+
+        diagnosis, error = parse(message.get("content") or "")
+        if last_call:
+            break
+        if error:
+            messages.append({"role": "user", "content": f"Your answer was not valid: {error}\nGive the corrected JSON answer."})
+        elif rechecks < RECHECKS:
+            rechecks += 1
+            messages.append({"role": "user", "content": RECHECK})
+        else:
+            break
+
+    return {"case_id": case_id, "diagnosis": diagnosis.model_dump() if diagnosis else None, "error": error,
+            "llm_calls": llm_calls, "tool_calls": tool_calls, "tokens": tokens, "messages": messages}
