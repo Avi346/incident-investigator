@@ -1,0 +1,23 @@
+# Decisions
+
+## Data
+- Data comes from the Hugging Face Parquet copy of RCAEval (`phamquiluan/RCAEval`), not the Zenodo zips.
+- Case folders are renamed to random IDs (`c12345`, seed 42). Labels live only in `data/cases.parquet`, read only by `scoring/`.
+- `re2tt_ts-auth-service_cpu_1` (Test B) has no logs file. It stays in the set; tools report logs as missing.
+
+## Leakage scan
+- Search terms match word starts (`inject` also catches `injected`), a bit stricter than whole words.
+- Two hits were reviewed and allowed: Spring's `... with root cause` error text and the truncated logger name `...faultConfiguringBeanFactoryPostProcessor`. No injection traces found.
+
+## Preprocessing
+- Metrics: per-minute mean, robust z against every second of the 12 pre-alert minutes (median, 1.4826 × MAD; falls back to std, then 1). z capped at ±100.
+- Metric kind comes from the name suffix: cpu, mem, diskio→disk, socket, latency-50/90→latency, error; workload→other.
+- Logs: every token containing a digit is masked to `<*>` before Drain3 (default settings). Level is guessed from words (error/exception/fail/fatal/severe → error, warn → warn).
+- Traces: caller = parent span's service. `frontendservice` is renamed to `frontend` to match metrics and logs. Edge z-scores use the 12 pre-alert minutes as the baseline.
+- Trace status codes are all 0 (Online Boutique) or missing (Train Ticket), so trace error rates are almost always 0. Latency is the useful trace signal.
+- Online Boutique traces cover 7 of 12 services; Train Ticket traces cover 27 of 64.
+
+## Baselines
+- B1 (BARO) and B2 (multi-source BARO) copy RCAEval's `main.py` exactly: drop `_latency-50`, ffill, 600 metric rows and 40 log/trace bins each side of the alert, `dk_select_useful=False`. This keeps `redis_diskio`, which often ranks first; we report that as is rather than weaken the baseline.
+- Log and trace series for B2 are built with RCAEval's own `derive.log_series` and `derive.trace_series`.
+- Our scorer matches RCAEval's `Evaluator` on BARO and multi-source BARO dev outputs (Avg@5 0.760 and 0.747).

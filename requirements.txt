@@ -3,3 +3,5 @@ pyarrow
 duckdb
 huggingface_hub
 drain3
+scikit-learn
+RCAEval
