@@ -81,6 +81,42 @@ def metric_summary(con, case_id, metric, start=0, end=MAX_MINUTE):
     return {"id": make_id("met", case_id, metric, start, end), **rounded(summary)}
 
 
+def edge_stats(con, case_id, service=None, direction="both", signal="latency", start=0, end=MAX_MINUTE, k=10):
+    error = check_window(start, end)
+    if error:
+        return {"error": error}
+    if direction not in ("in", "out", "both"):
+        return {"error": "direction must be 'in', 'out' or 'both'"}
+    if signal not in ("latency", "error"):
+        return {"error": "signal must be 'latency' or 'error'"}
+
+    z = "p95_z" if signal == "latency" else "error_rate_z"
+    rows = con.execute(f"""
+        SELECT caller, callee,
+               arg_max({z}, abs({z})) FILTER (WHERE minute BETWEEN $start AND $end) AS peak_z,
+               min(minute) FILTER (WHERE minute BETWEEN $start AND $end AND abs({z}) >= 3) AS onset,
+               avg(p95_ms) FILTER (WHERE minute < 0) AS before_ms,
+               avg(p95_ms) FILTER (WHERE minute BETWEEN $start AND $end) AS during_ms
+        FROM edges
+        WHERE case_id = $case
+          AND ($service IS NULL
+               OR ($dir IN ('in', 'both') AND callee = $service)
+               OR ($dir IN ('out', 'both') AND caller = $service))
+        GROUP BY caller, callee
+        HAVING during_ms IS NOT NULL
+        ORDER BY abs(peak_z) DESC NULLS LAST, caller, callee
+        LIMIT $k
+    """, {"case": case_id, "start": start, "end": end, "service": service, "dir": direction,
+          "k": min(k, 15)}).fetchall()
+    if not rows:
+        return {"error": "no edges match these filters"}
+    return {"edges": [
+        {"id": make_id("edge", case_id, f"{a}>{b}", start, end), "peak_z": round(pz or 0, 1), "onset_minute": onset,
+         "p95_ms_before": round(before or 0, 2), "p95_ms_during": round(during or 0, 2)}
+        for a, b, pz, onset, before, during in rows
+    ]}
+
+
 def tokens(output):
     return len(json.dumps(output)) // 4
 
@@ -92,11 +128,8 @@ if __name__ == "__main__":
         services = list_services(con, case_id)
         graph = dependency_graph(con, case_id)
         print(case_id, len(services["services"]), "services,", tokens(services), "tokens |", len(graph["calls"]), "edges,", tokens(graph), "tokens")
-    top = top_anomalous_metrics(con, "c83000", k=15)
-    print("top 15 metrics in Train Ticket:", tokens(top), "tokens")
-    for row in top_anomalous_metrics(con, "c93810", 0, 5, k=5)["metrics"]:
+    print("top 15 edges in Train Ticket:", tokens(edge_stats(con, "c83000", k=15)), "tokens")
+    for row in edge_stats(con, "c93810", k=4)["edges"]:
         print(row)
-    print(top_anomalous_metrics(con, "c93810", kind="latency", k=3))
-    print(metric_summary(con, "c93810", "checkoutservice_cpu", 0, 5))
-    print(metric_summary(con, "c93810", "checkout_cpu"))
-    print(top_anomalous_metrics(con, "c93810", kind="network"))
+    print(edge_stats(con, "c93810", service="checkoutservice", direction="in"))
+    print(edge_stats(con, "c93810", direction="sideways"))
