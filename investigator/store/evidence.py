@@ -1,10 +1,13 @@
+import re
+
+
 def make_id(kind, case_id, key, t0, t1):
     return f"{kind}:{case_id}:{key}:{t0}-{t1}"
 
 
 def parse_id(evidence_id):
     kind, case_id, *key, window = evidence_id.split(":")
-    t0, t1 = window.split("-", 1)
+    t0, t1 = re.fullmatch(r"(-?\d+)-(-?\d+)", window).groups()
     return kind, case_id, key, int(t0), int(t1)
 
 
@@ -67,7 +70,7 @@ def resolve(con, evidence_id):
         if kind == "edge":
             caller, callee = key[0].split(">")
             return resolve_edge(con, case_id, caller, callee, t0, t1)
-    except (ValueError, IndexError):
+    except (ValueError, IndexError, AttributeError):
         pass
     return None
 

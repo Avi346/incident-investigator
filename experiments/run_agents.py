@@ -8,9 +8,9 @@ from concurrent.futures import ThreadPoolExecutor
 import duckdb
 import pandas as pd
 
-from investigator.agents import l0, s1
+from investigator.agents import l0, s1, s2
 
-METHODS = {"l0": l0.run, "s1": s1.run}
+METHODS = {"l0": l0.run, "s1": s1.run, "s2": s2.run}
 con = duckdb.connect("data/evidence.duckdb", read_only=True)
 write_lock = threading.Lock()
 
@@ -29,7 +29,9 @@ def run_one(method, case_id, path):
         print(case_id, "FAILED", e)
         return
     diagnosis = out["diagnosis"]
-    out["ranks"] = diagnosis["ranked_services"] if diagnosis and not diagnosis["abstain"] else []
+    out["ranks"] = diagnosis["ranked_services"] if diagnosis else []
+    insufficient = "evaluation" in out and not out["evaluation"]["sufficient"]
+    out["abstain"] = diagnosis is None or diagnosis["abstain"] or insufficient
     out["seconds"] = round(time.time() - start)
     with write_lock, open(path, "a") as f:
         f.write(json.dumps(out) + "\n")

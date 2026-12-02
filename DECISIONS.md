@@ -36,6 +36,13 @@
 - Budget per case: 10 LLM calls, 12 tool calls. The model is told the tool budget; extra tool calls in one reply get a "tool budget used up" error. On the last allowed call tools are turned off so it must answer.
 - After a valid answer S1 is asked twice to re-check its evidence; an invalid answer gets the validation error back and one more try.
 - Empty-string tool arguments (e.g. `"service": ""`) are treated as not given.
+
+## Prompt revisions (at most 3, dev only)
+- v0: first prompt. Results kept in `results/prompt_v0/`.
+- v1: added "Each claim must state an anomaly that supports suspecting that service; do not add claims that only rule services out." Reason: S1 wrote true ruling-out claims ("latency was unchanged"), which the rule evaluator would mark unsupported because every claim is checked as an anomaly.
+
+## Evaluators
+- Evidence IDs with windows before the alert (`...:-12-11`) did not parse; fixed in `parse_id` before any evaluation, with a test.
 - Core study: all methods on dev and Test A. Test B, the HTML report and the optional extras are dropped; about 40–60 hand-labelled claims instead of 150.
 
 ## Baselines

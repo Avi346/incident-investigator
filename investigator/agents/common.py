@@ -16,7 +16,8 @@ Answer with only a JSON object:
  "confidence": number from 0 to 1,
  "abstain": true if the evidence is too weak to name a service,
  "claims": [{"service": "...", "statement": "what the evidence shows", "evidence_ids": ["ids copied exactly from the data"]}]}
-The first service must have at least one claim with an evidence id. Never invent evidence ids."""
+The first service must have at least one claim with an evidence id. Never invent evidence ids.
+Each claim must state an anomaly that supports suspecting that service; do not add claims that only rule services out."""
 
 
 def parse(text):

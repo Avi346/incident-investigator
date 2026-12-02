@@ -13,7 +13,11 @@ RECHECK = "Re-check your evidence: is each claim supported by the ids you cited?
 FINAL = "No more tool calls are allowed. Give the JSON answer now."
 
 
-def run(con, case_id, model=MODEL):
+def recheck(con, case_id, diagnosis, messages):
+    return RECHECK
+
+
+def run(con, case_id, model=MODEL, review=recheck):
     messages = [{"role": "system", "content": TASK}, {"role": "user", "content": START}]
     llm_calls = tool_calls = rechecks = tokens = 0
     diagnosis, error = None, "no answer"
@@ -46,11 +50,14 @@ def run(con, case_id, model=MODEL):
         if error:
             messages.append({"role": "user", "content": f"Your answer was not valid: {error}\nGive the corrected JSON answer."})
         elif rechecks < RECHECKS:
+            feedback = review(con, case_id, diagnosis, messages)
+            if feedback is None:
+                break
             rechecks += 1
             note = " No tool calls are left, so use the tool results above." if no_tools else " You may use tools."
-            messages.append({"role": "user", "content": RECHECK + note})
+            messages.append({"role": "user", "content": feedback + note})
         else:
             break
 
     return {"case_id": case_id, "diagnosis": diagnosis.model_dump() if diagnosis else None, "error": error,
-            "llm_calls": llm_calls, "tool_calls": tool_calls, "tokens": tokens, "messages": messages}
+            "llm_calls": llm_calls, "tool_calls": tool_calls, "tokens": tokens, "rounds": rechecks, "messages": messages}

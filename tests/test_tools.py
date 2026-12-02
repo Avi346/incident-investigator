@@ -70,3 +70,11 @@ def test_made_up_ids_do_not_resolve(con):
     assert resolve(con, f"edge:{OB}:emailservice>frontend:0-5") is None
     assert resolve(con, f"log:{OB}:checkoutservice:t99999:0-5") is None
     assert resolve(con, "garbage") is None
+
+
+def test_windows_before_the_alert_resolve(con):
+    rows = top_anomalous_metrics(con, OB, start=-12, end=11, k=3)["metrics"]
+    for row in rows:
+        assert resolve(con, row["id"]) is not None, row["id"]
+    assert resolve(con, f"met:{OB}:checkoutservice_cpu:-5--1") is not None
+    assert resolve(con, f"met:{OB}:checkoutservice_cpu:x-y") is None
