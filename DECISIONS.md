@@ -49,3 +49,9 @@
 - B1 (BARO) and B2 (multi-source BARO) copy RCAEval's `main.py` exactly: drop `_latency-50`, ffill, 600 metric rows and 40 log/trace bins each side of the alert, `dk_select_useful=False`. This keeps `redis_diskio`, which often ranks first; we report that as is rather than weaken the baseline.
 - Log and trace series for B2 are built with RCAEval's own `derive.log_series` and `derive.trace_series`.
 - Our scorer matches RCAEval's `Evaluator` on BARO and multi-source BARO dev outputs (Avg@5 0.760 and 0.747).
+- S2 and S3 share one loop (S1's loop with a reviewer). After each valid answer the evaluator runs; failed checks become fixed-template feedback, and the loop stops early when nothing fails. A run is marked abstaining if the model abstains or the final answer is not sufficient (the confidence threshold τ is applied later, on dev).
+- The ranked list is always scored; abstaining is recorded separately (as the roadmap says).
+- LLM judge: gpt-oss-120b on Groq, default reasoning, JSON output, 5 claims per request. It sees each claim with the stored facts behind its cited ids ("NOT FOUND" for ids no tool returned) and never the agent's reasoning. It also checks that the evidence kind fits the fault type, which the rules leave out on purpose.
+- Judge decision: a claim's score counts unless it is unsupported; confidence = best score of the top service / (that + best score of the second); sufficient = the top service has at least one supported claim. Judge tokens are counted once per distinct answer checked.
+- The judge's instructions say a true statement that something was normal does not support a claim, matching prompt v1.
+- NVIDIA 504 (gateway timeout) is retried like 502/503.

@@ -66,7 +66,7 @@ def with_retries(send):
             return send()
         except Exception as e:
             text = str(e).lower()
-            retry = any(word in text for word in ["429", "rate", "timed out", "502", "503", "connection"])
+            retry = any(word in text for word in ["429", "rate", "timed out", "502", "503", "504", "connection"])
             if attempt == 4 or not retry:
                 raise
             time.sleep(30 * (attempt + 1))
