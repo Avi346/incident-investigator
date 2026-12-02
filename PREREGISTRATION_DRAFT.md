@@ -1,0 +1,35 @@
+# Pre-registration
+
+Frozen before any Test A result is scored. The freeze is the git tag `freeze`. Nothing below changes after it.
+
+## Data
+- Test A: RCAEval RE2 Online Boutique, repetitions 2 and 3, 60 cases. Test B (Train Ticket) is dropped for time.
+- Dev (Online Boutique repetition 1, 30 cases) was the only data used for prompts, thresholds and choices.
+
+## Methods (all frozen at the tag)
+- Agent model: `minimaxai/minimax-m3.1-flash` on NVIDIA, temperature 0, max 16,000 tokens per call. Judge: `openai/gpt-oss-120b` on Groq.
+- Prompt: v1 (`investigator/agents/common.py`).
+- Budgets: single agents 10 LLM calls and 12 tool calls; specialists 4 calls and 6 tool calls each; coordinator 3 calls; at most 2 feedback or re-check rounds.
+- L0, S1, S2, S3, S4, M2, M3 as in `DECISIONS.md`; baselines BARO and multi-source BARO from RCAEval.
+- Evaluator for M2 and M3: **TBD on dev** (rules unless judge or hybrid beats rules by at least 3 of the 30 dev cases on AC@1).
+- Abstention threshold τ per method: **TBD on dev** (`results/taus.json`, highest τ that answers at least 70% of dev cases). A case is abstained if the model abstains, the evaluator finds the evidence insufficient, or confidence < τ. The ranked list is always scored.
+- M3 routing threshold: **TBD on dev**.
+
+## Hypotheses and tests (alpha 0.05)
+| | Hypothesis | Metric | Test |
+| --- | --- | --- | --- |
+| H1a | S2 has a higher indicator hit rate than S1 | indicator hit rate | exact McNemar, one-sided in the stated direction |
+| H1b | Hybrid is within 10 F1 points of the best single evaluator on the claim set, using at most 40% of the judge's requests | F1 at flagging not-fully-supported claims | paired bootstrap (10,000 draws), one-sided |
+| H1c | S2, S3, S4 differ in AC@1 | AC@1 | Cochran's Q |
+| H2 | M2 and the single agent with the same evaluator differ in AC@1 | AC@1 | exact McNemar, two-sided |
+| H3 | M3 is no more than 10 points worse than M2 on AC@1 and uses at least 25% fewer tokens | AC@1, total agent tokens | paired bootstrap one-sided lower 95% bound above -10 points; token saving point estimate >= 25% with a 95% CI |
+
+- Holm correction across H1a, H1b, H1c. H2 and H3 at alpha 0.05 each.
+- With 60 paired cases only large differences (roughly 20 points or more) are detectable; smaller gaps are reported as inconclusive.
+- Also reported without headline claims: AC@3, Avg@5, citation validity, citations per case, coverage, accuracy when answered, abstention precision, AURC, cost, per-fault breakdown, BARO baselines.
+
+## Deviations from the roadmap (time)
+- Test B, the HTML report and the optional extras are dropped.
+- H1b uses a reduced claim set: the 40 labelled dev claims plus 48 broken copies of the 25 supported ones (8 per error type: fake id, wrong service, reversed direction, outside the window, impossible path, wrong kind). No evaluator threshold was tuned on these claims. The roadmap's 110 natural test claims are not labelled.
+- To fit the deadline, Test A runs of L0, S1 and S2 started before the freeze. None of those methods depends on a dev-tuned value (τ is applied afterwards), their code did not change after the runs started, and no Test A result was scored or read before the tag.
+- MiniMax is not fully repeatable at temperature 0; every run is cached and reported once, with no reruns of finished cases.
