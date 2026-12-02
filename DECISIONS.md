@@ -62,3 +62,5 @@
 - The coordinator has no tools and 3 calls: it merges the specialists' JSON reports, then gets up to 2 evaluator feedback rounds. Check C1 sees the specialists' tool results.
 - M2 always runs both specialists. M3 runs telemetry first and stops if its answer is sufficient with confidence >= 0.7 (routing threshold, to be tuned on dev); otherwise the logs specialist is asked to check telemetry's top two suspects, then the coordinator merges.
 - Both take the evaluator as a parameter; rules by default until the dev comparison picks one.
+- Prompt v1 vs v0 on dev: L0 AC@1 0.80 vs 0.87, S1 0.77 vs 0.87 (2 and 3 cases). Kept v1: two overlapping S1 runs gave different rankings on 5 of 8 identical cases, so MiniMax is not repeatable even at temperature 0, and differences of a few cases are within run-to-run noise. Every method uses v1.
+- The runner skips writing a case that is already in the results file (two overlapping runs once wrote 8 duplicates; the first copy was kept).

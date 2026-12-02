@@ -33,8 +33,11 @@ def run_one(method, case_id, path):
     insufficient = "evaluation" in out and not out["evaluation"]["sufficient"]
     out["abstain"] = diagnosis is None or diagnosis["abstain"] or insufficient
     out["seconds"] = round(time.time() - start)
-    with write_lock, open(path, "a") as f:
-        f.write(json.dumps(out) + "\n")
+    with write_lock:
+        if case_id in done_cases(path):
+            return
+        with open(path, "a") as f:
+            f.write(json.dumps(out) + "\n")
     print(case_id, out["ranks"][:3], "error" if out["error"] else "", f"{out['seconds']}s", flush=True)
 
 
