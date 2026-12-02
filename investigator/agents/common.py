@@ -5,6 +5,7 @@ from pydantic import ValidationError
 from investigator.agents.schema import Diagnosis
 
 MODEL = "minimaxai/minimax-m3.1-flash"
+MAX_TOKENS = 16000
 
 TASK = """You are investigating an incident in a microservice system. An alert fired at minute 0.
 One service has a fault (cpu, mem, disk, socket, delay or loss). Find it.

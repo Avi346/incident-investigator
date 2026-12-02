@@ -1,6 +1,6 @@
 import json
 
-from investigator.agents.common import MODEL, TASK, parse
+from investigator.agents.common import MAX_TOKENS, MODEL, TASK, parse
 from investigator.llm.client import call_nvidia
 from investigator.tools import tools
 
@@ -17,7 +17,7 @@ def summary(con, case_id):
 def run(con, case_id, model=MODEL):
     data = json.dumps(summary(con, case_id))
     messages = [{"role": "system", "content": TASK}, {"role": "user", "content": f"Incident data:\n{data}"}]
-    response = call_nvidia(model, messages, max_tokens=4000)
+    response = call_nvidia(model, messages, max_tokens=MAX_TOKENS)
     text = response["choices"][0]["message"]["content"] or ""
     diagnosis, error = parse(text)
     return {"case_id": case_id, "diagnosis": diagnosis.model_dump() if diagnosis else None,

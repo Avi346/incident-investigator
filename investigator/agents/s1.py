@@ -1,6 +1,6 @@
 import json
 
-from investigator.agents.common import MODEL, TASK, parse
+from investigator.agents.common import MAX_TOKENS, MODEL, TASK, parse
 from investigator.agents.tool_specs import SPECS, run_tool
 from investigator.llm.client import call_nvidia
 
@@ -22,7 +22,7 @@ def run(con, case_id, model=MODEL):
         last_call = llm_calls == MAX_LLM_CALLS - 1 or tool_calls >= MAX_TOOL_CALLS
         if last_call and messages[-1]["role"] == "tool":
             messages.append({"role": "user", "content": FINAL})
-        response = call_nvidia(model, messages, tools=None if last_call else SPECS, max_tokens=4000)
+        response = call_nvidia(model, messages, tools=None if last_call else SPECS, max_tokens=MAX_TOKENS)
         llm_calls += 1
         tokens += response.get("usage", {}).get("total_tokens", 0)
         message = response["choices"][0]["message"]

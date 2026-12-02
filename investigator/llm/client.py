@@ -18,7 +18,7 @@ groq = Groq(api_key=os.environ["GROQ_API_KEY"])
 
 # free-tier limits; NVIDIA publishes none, 40 rpm is the commonly reported cap
 LIMITS = {
-    "nvidia": {"rpm": 40, "rpd": 10**9, "tpm": 10**9, "tpd": 10**9},
+    "nvidia": {"rpm": 20, "rpd": 10**9, "tpm": 10**9, "tpd": 10**9},
     "groq": {"rpm": 30, "rpd": 1000, "tpm": 8000, "tpd": 200_000},
 }
 recent = {"nvidia": [], "groq": []}
@@ -66,10 +66,10 @@ def with_retries(send):
             return send()
         except Exception as e:
             text = str(e).lower()
-            retry = "429" in text or "rate" in text or "timed out" in text or "502" in text or "503" in text
+            retry = any(word in text for word in ["429", "rate", "timed out", "502", "503", "connection"])
             if attempt == 4 or not retry:
                 raise
-            time.sleep(15 * (attempt + 1))
+            time.sleep(30 * (attempt + 1))
 
 
 def cache_path(model, request):
@@ -84,7 +84,7 @@ def save(path, model, request, response):
 
 
 def post_nvidia(body):
-    r = requests.post(NVIDIA_URL, headers={"Authorization": f"Bearer {NVIDIA_KEY}"}, json=body, timeout=180)
+    r = requests.post(NVIDIA_URL, headers={"Authorization": f"Bearer {NVIDIA_KEY}"}, json=body, timeout=600)
     r.raise_for_status()
     return r.json()
 
