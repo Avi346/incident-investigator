@@ -105,8 +105,12 @@ def support(claims, verdicts, service):
 
 def evaluate(con, case_id, diagnosis, messages):
     seen, pairs = seen_ids(messages), call_pairs(con, case_id)
+    verdicts = [check_claim(con, c, seen, pairs) for c in diagnosis["claims"]]
+    return decide(con, case_id, diagnosis, verdicts, pairs)
+
+
+def decide(con, case_id, diagnosis, verdicts, pairs):
     claims = diagnosis["claims"]
-    verdicts = [check_claim(con, c, seen, pairs) for c in claims]
     ranked = diagnosis["ranked_services"]
     top = support(claims, verdicts, ranked[0])
     second = support(claims, verdicts, ranked[1]) if len(ranked) > 1 else {}

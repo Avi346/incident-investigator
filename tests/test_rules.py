@@ -71,3 +71,17 @@ def test_c6_victim():
     assert victim_of({"frontend": (2, 5), "checkoutservice": (0, 10)}, "frontend", pairs) == "checkoutservice"
     assert victim_of({"frontend": (0, 10), "checkoutservice": (0, 10)}, "frontend", pairs) is None
     assert victim_of({"frontend": (2, 5), "checkoutservice": (0, 10)}, "checkoutservice", pairs) is None
+
+
+def test_hybrid_sends_only_unclear_claims():
+    from investigator.evaluators.hybrid import unclear
+    pairs = {("frontend", "checkoutservice")}
+    strong = {"verdict": "supported", "score": 10}
+    weak = {"verdict": "supported", "score": 3.5}
+    failed = {"verdict": "unsupported", "score": 0}
+    plain = {"service": "checkoutservice", "statement": "cpu rose"}
+    blames = {"service": "checkoutservice", "statement": "cpu rose and slowed frontend"}
+    assert not unclear(plain, strong, pairs)
+    assert unclear(plain, weak, pairs)
+    assert unclear(blames, strong, pairs)
+    assert not unclear(blames, failed, pairs)

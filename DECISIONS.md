@@ -55,3 +55,4 @@
 - Judge decision: a claim's score counts unless it is unsupported; confidence = best score of the top service / (that + best score of the second); sufficient = the top service has at least one supported claim. Judge tokens are counted once per distinct answer checked.
 - The judge's instructions say a true statement that something was normal does not support a claim, matching prompt v1.
 - NVIDIA 504 (gateway timeout) is retried like 502/503.
+- Hybrid (S4): rules first. A claim goes to the judge only if it passed the rules and is a propagation claim (names another traced service) or its strongest valid item is borderline (strength below 4.5). The judge's verdict replaces the rules' for those claims; a claim it rejects no longer counts as support. Rule-rejected claims never reach the judge. On six old S1 answers, 10 of 41 claims were escalated.
