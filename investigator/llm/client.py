@@ -18,7 +18,7 @@ groq = Groq(api_key=os.environ["GROQ_API_KEY"])
 
 # free-tier limits; NVIDIA publishes none, 40 rpm is the commonly reported cap
 LIMITS = {
-    "nvidia": {"rpm": 20, "rpd": 10**9, "tpm": 10**9, "tpd": 10**9},
+    "nvidia": {"rpm": int(os.environ.get("NVIDIA_RPM", 20)), "rpd": 10**9, "tpm": 10**9, "tpd": 10**9},
     "groq": {"rpm": 30, "rpd": 1000, "tpm": 8000, "tpd": 200_000},
 }
 recent = {"nvidia": [], "groq": []}
