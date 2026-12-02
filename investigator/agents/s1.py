@@ -17,17 +17,18 @@ def recheck(con, case_id, diagnosis, messages):
     return RECHECK
 
 
-def run(con, case_id, model=MODEL, review=recheck):
-    messages = [{"role": "system", "content": TASK}, {"role": "user", "content": START}]
+def run(con, case_id, model=MODEL, review=recheck, specs=SPECS, start=START,
+        max_llm=MAX_LLM_CALLS, max_tools=MAX_TOOL_CALLS):
+    messages = [{"role": "system", "content": TASK}, {"role": "user", "content": start}]
     llm_calls = tool_calls = rechecks = tokens = 0
     diagnosis, error = None, "no answer"
 
-    while llm_calls < MAX_LLM_CALLS:
-        last_call = llm_calls == MAX_LLM_CALLS - 1
-        no_tools = last_call or tool_calls >= MAX_TOOL_CALLS
+    while llm_calls < max_llm:
+        last_call = llm_calls == max_llm - 1
+        no_tools = last_call or tool_calls >= max_tools or not specs
         if no_tools and messages[-1]["role"] == "tool":
             messages.append({"role": "user", "content": FINAL})
-        response = call_nvidia(model, messages, tools=None if no_tools else SPECS, max_tokens=MAX_TOKENS)
+        response = call_nvidia(model, messages, tools=None if no_tools else specs, max_tokens=MAX_TOKENS)
         llm_calls += 1
         tokens += response.get("usage", {}).get("total_tokens", 0)
         message = response["choices"][0]["message"]
@@ -36,7 +37,7 @@ def run(con, case_id, model=MODEL, review=recheck):
 
         if calls:
             for call in calls:
-                if tool_calls < MAX_TOOL_CALLS:
+                if tool_calls < max_tools:
                     tool_calls += 1
                     result = run_tool(con, case_id, call["function"]["name"], call["function"]["arguments"])
                 else:

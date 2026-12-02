@@ -34,11 +34,11 @@ def problems(diagnosis, result):
     return lines
 
 
-def run(con, case_id, model=MODEL, evaluate=rule_evaluate):
+def run(con, case_id, model=MODEL, evaluate=rule_evaluate, context=(), **options):
     costs = {}
 
     def checked(diagnosis, messages):
-        result = evaluate(con, case_id, diagnosis, messages)
+        result = evaluate(con, case_id, diagnosis, list(context) + messages)
         costs[json.dumps(diagnosis, sort_keys=True)] = result.get("judge_tokens", 0)
         return result
 
@@ -47,7 +47,7 @@ def run(con, case_id, model=MODEL, evaluate=rule_evaluate):
         lines = problems(diagnosis, checked(diagnosis, messages))
         return "Checks on your answer found problems:\n- " + "\n- ".join(lines) + ASK if lines else None
 
-    out = s1.run(con, case_id, model, review=review)
+    out = s1.run(con, case_id, model, review=review, **options)
     if out["diagnosis"]:
         result = checked(out["diagnosis"], out["messages"])
         out["evaluation"] = {"confidence": result["confidence"], "sufficient": result["sufficient"],

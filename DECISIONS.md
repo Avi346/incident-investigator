@@ -56,3 +56,9 @@
 - The judge's instructions say a true statement that something was normal does not support a claim, matching prompt v1.
 - NVIDIA 504 (gateway timeout) is retried like 502/503.
 - Hybrid (S4): rules first. A claim goes to the judge only if it passed the rules and is a propagation claim (names another traced service) or its strongest valid item is borderline (strength below 4.5). The judge's verdict replaces the rules' for those claims; a claim it rejects no longer counts as support. Rule-rejected claims never reach the judge. On six old S1 answers, 10 of 41 claims were escalated.
+
+## Multi-agent
+- Specialists reuse the S1 loop with a tool subset, no re-check rounds, 4 LLM calls and 6 tool calls each. Telemetry: list_services, dependency_graph, top_anomalous_metrics, metric_summary, edge_stats. Logs: list_services, top_log_templates, search_logs, log_examples.
+- The coordinator has no tools and 3 calls: it merges the specialists' JSON reports, then gets up to 2 evaluator feedback rounds. Check C1 sees the specialists' tool results.
+- M2 always runs both specialists. M3 runs telemetry first and stops if its answer is sufficient with confidence >= 0.7 (routing threshold, to be tuned on dev); otherwise the logs specialist is asked to check telemetry's top two suspects, then the coordinator merges.
+- Both take the evaluator as a parameter; rules by default until the dev comparison picks one.

@@ -8,9 +8,9 @@ from concurrent.futures import ThreadPoolExecutor
 import duckdb
 import pandas as pd
 
-from investigator.agents import l0, s1, s2, s3, s4
+from investigator.agents import l0, m2, m3, s1, s2, s3, s4
 
-METHODS = {"l0": l0.run, "s1": s1.run, "s2": s2.run, "s3": s3.run, "s4": s4.run}
+METHODS = {"l0": l0.run, "s1": s1.run, "s2": s2.run, "s3": s3.run, "s4": s4.run, "m2": m2.run, "m3": m3.run}
 con = duckdb.connect("data/evidence.duckdb", read_only=True)
 write_lock = threading.Lock()
 
