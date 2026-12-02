@@ -31,5 +31,5 @@ Frozen before any Test A result is scored. The freeze is the git tag `freeze`. N
 ## Deviations from the roadmap (time)
 - Test B, the HTML report and the optional extras are dropped.
 - H1b uses a reduced claim set: the 40 labelled dev claims plus 48 broken copies of the 25 supported ones (8 per error type: fake id, wrong service, reversed direction, outside the window, impossible path, wrong kind). No evaluator threshold was tuned on these claims. The roadmap's 110 natural test claims are not labelled.
-- To fit the deadline, Test A runs of L0, S1 and S2 started before the freeze. None of those methods depends on a dev-tuned value (τ is applied afterwards), their code did not change after the runs started, and no Test A result was scored or read before the tag.
+- To fit the deadline, Test A runs of L0, S1 and S2 started before the freeze. None of those methods depends on a dev-tuned value (τ is applied afterwards), their code did not change after the runs started, and no Test A result was scored or compared with the answers before the tag (the runner's progress log does print each case's top suspects).
 - MiniMax is not fully repeatable at temperature 0; every run is cached and reported once, with no reruns of finished cases.
