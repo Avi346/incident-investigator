@@ -9,7 +9,7 @@ MAX_TOOL_CALLS = 12
 RECHECKS = 2
 
 START = f"Investigate this incident with the tools. You have at most {MAX_TOOL_CALLS} tool calls in total, so choose them well. When you are sure, give the JSON answer."
-RECHECK = "Re-check your evidence: is each claim supported by the ids you cited? Use tools if needed, then give the full JSON answer again."
+RECHECK = "Re-check your evidence: is each claim supported by the ids you cited? Then give the full JSON answer again."
 FINAL = "No more tool calls are allowed. Give the JSON answer now."
 
 
@@ -19,10 +19,11 @@ def run(con, case_id, model=MODEL):
     diagnosis, error = None, "no answer"
 
     while llm_calls < MAX_LLM_CALLS:
-        last_call = llm_calls == MAX_LLM_CALLS - 1 or tool_calls >= MAX_TOOL_CALLS
-        if last_call and messages[-1]["role"] == "tool":
+        last_call = llm_calls == MAX_LLM_CALLS - 1
+        no_tools = last_call or tool_calls >= MAX_TOOL_CALLS
+        if no_tools and messages[-1]["role"] == "tool":
             messages.append({"role": "user", "content": FINAL})
-        response = call_nvidia(model, messages, tools=None if last_call else SPECS, max_tokens=MAX_TOKENS)
+        response = call_nvidia(model, messages, tools=None if no_tools else SPECS, max_tokens=MAX_TOKENS)
         llm_calls += 1
         tokens += response.get("usage", {}).get("total_tokens", 0)
         message = response["choices"][0]["message"]
@@ -46,7 +47,8 @@ def run(con, case_id, model=MODEL):
             messages.append({"role": "user", "content": f"Your answer was not valid: {error}\nGive the corrected JSON answer."})
         elif rechecks < RECHECKS:
             rechecks += 1
-            messages.append({"role": "user", "content": RECHECK})
+            note = " No tool calls are left, so use the tool results above." if no_tools else " You may use tools."
+            messages.append({"role": "user", "content": RECHECK + note})
         else:
             break
 
