@@ -11,9 +11,9 @@ Frozen before any Test A result is scored. The freeze is the git tag `freeze`. N
 - Prompt: v1 (`investigator/agents/common.py`).
 - Budgets: single agents 10 LLM calls and 12 tool calls; specialists 4 calls and 6 tool calls each; coordinator 3 calls; at most 2 feedback or re-check rounds.
 - L0, S1, S2, S3, S4, M2, M3 as in `DECISIONS.md`; baselines BARO and multi-source BARO from RCAEval.
-- Evaluator for M2 and M3: **TBD on dev** (rules unless judge or hybrid beats rules by at least 3 of the 30 dev cases on AC@1).
-- Abstention threshold τ per method: **TBD on dev** (`results/taus.json`, highest τ that answers at least 70% of dev cases). A case is abstained if the model abstains, the evaluator finds the evidence insufficient, or confidence < τ. The ranked list is always scored.
-- M3 routing threshold: **TBD on dev**.
+- Evaluator for M2 and M3: **rules**. Dev AC@1: S2 (rules) 0.867, S3 (judge) 0.767, S4 (hybrid) 0.800, so neither beat rules by 3 cases.
+- Abstention threshold τ per method: the values in `results/taus.json` at the tag (highest τ that answers at least 70% of dev cases). A case is abstained if the model abstains, the evaluator finds the evidence insufficient, or confidence < τ. The ranked list is always scored.
+- M3 routing threshold: 0.7 (the value set before dev; not tuned, for time). On dev, M3 called the logs specialist in 10 of 30 cases.
 
 ## Hypotheses and tests (alpha 0.05)
 | | Hypothesis | Metric | Test |

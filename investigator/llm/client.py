@@ -84,7 +84,7 @@ def save(path, model, request, response):
 
 
 def post_nvidia(body):
-    r = requests.post(NVIDIA_URL, headers={"Authorization": f"Bearer {NVIDIA_KEY}"}, json=body, timeout=600)
+    r = requests.post(NVIDIA_URL, headers={"Authorization": f"Bearer {NVIDIA_KEY}"}, json=body, timeout=300)
     r.raise_for_status()
     return r.json()
 
