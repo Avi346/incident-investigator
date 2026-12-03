@@ -1,0 +1,30 @@
+AC@1 by fault type
+        baro  mmbaro   l0   s1   s2   s3   s4   m2   m3
+fault                                                  
+cpu      0.0     0.0  0.8  1.0  0.9  0.9  0.9  0.9  0.9
+delay    0.0     0.0  0.7  0.6  0.6  0.6  0.6  0.5  0.5
+disk     0.2     0.1  1.0  1.0  0.9  0.9  0.9  1.0  1.0
+loss     0.4     0.5  0.6  0.4  0.5  0.5  0.5  0.6  0.6
+mem      0.3     0.5  1.0  0.8  0.8  0.8  0.8  1.0  1.0
+socket   0.0     0.0  1.0  0.9  0.9  0.9  0.9  1.0  1.0
+
+What happened in each case
+                                baro  mmbaro  l0  s1  s2  s3  s4  m2  m3
+outcome                                                                 
+correct                            9      11  51  47  46  46  46  50  50
+no answer                          0       0   3   1   1   1   1   2   2
+right service in 2nd-3rd place    44      41   4   5   4   4   5   4   4
+right service not in top 3         7       8   2   7   9   9   8   4   4
+
+Most common wrong first picks
+baro    [('redis', 51)]
+mmbaro  [('redis', 49)]
+l0      [('recommendationservice', 3), ('checkoutservice', 2), ('frontend', 1)]
+s1      [('frontend', 4), ('checkoutservice', 3), ('recommendationservice', 2)]
+s2      [('frontend', 3), ('recommendationservice', 3), ('productcatalogservice', 3)]
+s3      [('frontend', 4), ('checkoutservice', 3), ('recommendationservice', 3)]
+s4      [('recommendationservice', 4), ('productcatalogservice', 3), ('frontend', 3)]
+m2      [('recommendationservice', 3), ('frontend', 2), ('checkoutservice', 2)]
+m3      [('recommendationservice', 3), ('checkoutservice', 2), ('frontend', 2)]
+
+M3 asked the logs specialist in 62% of cases
