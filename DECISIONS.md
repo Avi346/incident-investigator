@@ -69,3 +69,7 @@
 - The 40 dev claims in `labels/claims_to_label.csv` (random sample of the 148 S1 prompt-v1 claims, seed 0) were labelled by the author following `labels/README.md`, looking only at the evidence numbers and not at the rule or judge verdicts.
 - Borderline rule used while labelling: evidence whose change started before the alert is `partly` if the incident change is very large, otherwise `unsupported`; evidence cited only as a "normal" comparison makes a claim `partly`.
 - Result: 25 supported, 10 partly, 5 unsupported. Rules vs labels: precision 0.88 (15 of 17 flagged claims are weak), recall 1.00, exact agreement 0.88. The two false rejections are a "stayed normal" comparison and an onset taken from a pre-alert dip instead of the spike. The precision target (>= 0.90) is just missed; thresholds were not changed.
+- Claim test with the judge: claims are sent in groups of up to 5 from the same case and fault (the judge's normal batch size), to fit the Groq daily quota. For H1b, the hybrid's share of judge requests is measured as the share of claims it sends to the judge.
+
+## Test A runs
+- The laptop slept on the night of Dec 2, which stalled the Test A runs. They were restarted on Dec 3 with a keep-awake script; finished cases were kept and cached replies reused.

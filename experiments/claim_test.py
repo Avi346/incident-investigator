@@ -65,17 +65,30 @@ def build(con):
 if __name__ == "__main__":
     con = duckdb.connect("data/evidence.duckdb", read_only=True)
     runs, items = build(con)
-    use_judge = "--judge" in sys.argv
     for item in items:
         run = runs[item["case_id"]]
-        seen = rules.seen_ids(run["messages"]) | set(item["claim"]["evidence_ids"])
+        item["seen"] = rules.seen_ids(run["messages"]) | set(item["claim"]["evidence_ids"])
         pairs = rules.call_pairs(con, item["case_id"])
-        verdict = rules.check_claim(con, item["claim"], seen, pairs)
+        verdict = rules.check_claim(con, item["claim"], item["seen"], pairs)
         item["rules"] = verdict["verdict"]
         item["unclear"] = hybrid.unclear(item["claim"], verdict, pairs)
-        if use_judge:
-            item["judge"] = judge.judge_batch(con, item["fault"], [item["claim"]], seen)[0][0]["verdict"]
-            item["hybrid"] = item["judge"] if item["unclear"] else item["rules"]
+
+    if "--judge" in sys.argv:
+        groups = {}
+        for item in items:
+            groups.setdefault((item["case_id"], item["fault"]), []).append(item)
+        for (case_id, fault), group in groups.items():
+            for start in range(0, len(group), judge.BATCH):
+                batch = group[start:start + judge.BATCH]
+                seen = set.union(*(i["seen"] for i in batch))
+                verdicts, _ = judge.judge_batch(con, fault, [i["claim"] for i in batch], seen)
+                for item, verdict in zip(batch, verdicts):
+                    item["judge"] = verdict["verdict"]
+                    item["judge_reason"] = verdict["reason"]
+                    item["hybrid"] = item["judge"] if item["unclear"] else item["rules"]
+
+    for item in items:
+        del item["seen"]
     with open(OUT, "w") as f:
         for item in items:
             f.write(json.dumps(item) + "\n")

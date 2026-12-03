@@ -16,3 +16,4 @@ venv/
 *.duckdb.wal
 .cache/
 llm_cache/
+results/backup_*/
