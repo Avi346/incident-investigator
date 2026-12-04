@@ -1,0 +1,29 @@
+AC@1 by fault type
+        baro  mmbaro    l0    s1    s2    s4    m2    m3
+fault                                                   
+cpu     0.47    0.53  0.87  1.00  0.93  0.93  0.87  0.87
+delay   0.47    0.47  0.53  0.80  0.73  0.80  0.40  0.60
+disk    1.00    1.00  0.87  1.00  0.53  0.53  0.67  0.73
+loss    0.53    0.67  0.47  0.53  0.40  0.33  0.27  0.33
+mem     0.93    0.93  0.93  0.93  0.73  0.73  0.60  0.67
+socket  0.60    0.53  0.93  1.00  1.00  1.00  0.80  0.93
+
+What happened in each case
+                                baro  mmbaro  l0  s1  s2  s4  m2  m3
+outcome                                                             
+correct                           60      62  69  79  65  65  54  62
+no answer                          0       1   6   0   0   0   0   1
+right service in 2nd-3rd place    14      14   5   4   4   5   6   2
+right service not in top 3        16      13  10   7  21  20  30  25
+
+Most common wrong first picks
+baro    [('ts-seat-service', 4), ('ts-config-service', 3), ('ts-contacts-service', 2)]
+mmbaro  [('ts-seat-service', 5), ('ts-config-service', 3), ('ts-contacts-service', 2)]
+l0      [('ts-seat-service', 5), ('ts-price-service', 2), ('ts-order-other-service', 2)]
+s1      [('ts-seat-service', 3), ('ts-contacts-service', 1), ('ts-price-service', 1)]
+s2      [('ts-seat-service', 3), ('ts-consign-service', 2), ('ts-admin-route-service', 2)]
+s4      [('ts-consign-service', 2), ('ts-news-service', 2), ('ts-admin-route-service', 2)]
+m2      [('ts-order-other-service', 9), ('ts-admin-route-service', 4), ('ts-travel2-service', 2)]
+m3      [('ts-admin-route-service', 5), ('ts-price-service', 3), ('ts-travel2-service', 2)]
+
+M3 asked the logs specialist in 84% of cases

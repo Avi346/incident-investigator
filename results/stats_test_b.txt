@@ -1,0 +1,6 @@
+90 cases in every method
+H1a S2 vs S1 indicator hit: 0.6555555555555556 0.6777777777777778 {'only_first': 2, 'only_second': 4, 'p': np.float64(0.6875)}
+H1c S2 vs S4 AC@1: 0.7222222222222222 0.7222222222222222 {'only_first': 1, 'only_second': 1, 'p': np.float64(1.0)}
+Holm-adjusted RQ1 p-values (H1b is added from the claim test): {'H1a': 1, 'H1c': 1}
+H2 M2 vs S2 AC@1: 0.6 0.7222222222222222 {'only_first': 6, 'only_second': 17, 'p': np.float64(0.03468966484069824)}
+H3 M3 vs M2: {'ac1_diff': np.float64(0.0888888888888889), 'ac1_diff_lower_95': np.float64(0.033333333333333326), 'p_worse_than_margin': np.float64(0.0), 'token_saving': np.float64(0.20248531671239944), 'saving_ci_95': (np.float64(0.15654615763207225), np.float64(0.24744318613961033))}

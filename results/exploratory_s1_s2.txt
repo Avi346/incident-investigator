@@ -1,0 +1,2 @@
+['test_b'] S1 vs S2 AC@1 0.878 0.722 {'only_first': 14, 'only_second': 0, 'p': np.float64(0.0001220703125)}
+['test_a', 'test_b'] S1 vs S2 AC@1 0.84 0.74 {'only_first': 16, 'only_second': 1, 'p': np.float64(0.000274658203125)}

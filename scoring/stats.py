@@ -3,6 +3,7 @@ import sys
 
 import duckdb
 import numpy as np
+import pandas as pd
 from scipy.stats import binomtest, chi2
 
 from scoring.metrics import method_rows
@@ -51,19 +52,20 @@ def holm(pvalues):
     return adjusted
 
 
-def load(con, labels, split, method):
-    _, rows = method_rows(con, labels, f"results/{method}_{split}.jsonl")
-    return rows.sort_values("case_id").reset_index(drop=True)
+def load(con, labels, splits, method):
+    parts = [method_rows(con, labels, f"results/{method}_{split}.jsonl")[1] for split in splits]
+    return pd.concat(parts).sort_values("case_id").reset_index(drop=True)
 
 
 if __name__ == "__main__":
     split, single = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "s2"
     if split != "dev" and not os.path.exists("PREREGISTRATION.md"):
         sys.exit("Test results are tested only after the freeze (PREREGISTRATION.md).")
+    splits = split.split("+")
     con = duckdb.connect("data/evidence.duckdb", read_only=True)
     labels = load_labels()
-    rows = {m: load(con, labels, split, m) for m in ["s1", "s2", "s3", "s4", "m2", "m3"]
-            if os.path.exists(f"results/{m}_{split}.jsonl")}
+    rows = {m: load(con, labels, splits, m) for m in ["s1", "s2", "s3", "s4", "m2", "m3"]
+            if all(os.path.exists(f"results/{m}_{s}.jsonl") for s in splits)}
     common = set.intersection(*(set(r.case_id) for r in rows.values()))
     rows = {m: r[r.case_id.isin(common)].reset_index(drop=True) for m, r in rows.items()}
     print(len(common), "cases in every method")
@@ -76,6 +78,10 @@ if __name__ == "__main__":
     if all(m in rows for m in ["s2", "s3", "s4"]):
         h1c = cochran_q(*(rows[m].correct.values for m in ["s2", "s3", "s4"]))
         print("H1c S2/S3/S4 AC@1:", [rows[m].correct.mean() for m in ["s2", "s3", "s4"]], h1c)
+        rq1["H1c"] = h1c["p"]
+    elif "s2" in rows and "s4" in rows:
+        h1c = mcnemar(rows["s2"].correct.values, rows["s4"].correct.values)
+        print("H1c S2 vs S4 AC@1:", rows["s2"].correct.mean(), rows["s4"].correct.mean(), h1c)
         rq1["H1c"] = h1c["p"]
     if rq1:
         print("Holm-adjusted RQ1 p-values (H1b is added from the claim test):", holm(rq1))

@@ -1,0 +1,9 @@
+rules   F1 0.917
+        detection by type: {'fake_id': 1.0, 'impossible_path': 1.0, 'natural': 0.42, 'outside_window': 1.0, 'reversed': 1.0, 'wrong_kind': 0.0, 'wrong_service': 1.0}
+judge   F1 0.909
+        detection by type: {'fake_id': 1.0, 'impossible_path': 1.0, 'natural': 0.52, 'outside_window': 1.0, 'reversed': 1.0, 'wrong_kind': 1.0, 'wrong_service': 1.0}
+hybrid  F1 0.911
+        detection by type: {'fake_id': 1.0, 'impossible_path': 1.0, 'natural': 0.48, 'outside_window': 1.0, 'reversed': 1.0, 'wrong_kind': 0.12, 'wrong_service': 1.0}
+Best single evaluator: rules
+Hybrid - rules F1: -0.006, lower 95% bound -0.030, p (worse than -0.1) 0.0000
+Claims sent to the judge: hybrid 16 of 88 (18%), target at most 40%

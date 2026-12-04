@@ -39,6 +39,7 @@ def window(table, inject, rows):
 
 def multi_source_data(case_id, metrics, inject):
     traces = pd.read_parquet(f"{CASES_DIR}/{case_id}/traces.parquet")
+    traces["duration"] = traces.duration.astype(float)
     trace_err, trace_lat = trace_series(traces, inject)
 
     logs_path = f"{CASES_DIR}/{case_id}/logs.parquet"
@@ -78,7 +79,11 @@ if __name__ == "__main__":
 
     with open(f"results/{method}_{split}.jsonl", "w") as f:
         for case_id in cases[cases.split == split].case_id:
-            metric_ranks, n_services = run_case(case_id, method)
+            try:
+                metric_ranks, n_services = run_case(case_id, method)
+            except ValueError as error:
+                print(case_id, "FAILED", error)
+                metric_ranks, n_services = [], 0
             row = {
                 "case_id": case_id,
                 "ranks": to_services(metric_ranks),

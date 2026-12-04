@@ -71,5 +71,14 @@
 - Result: 25 supported, 10 partly, 5 unsupported. Rules vs labels: precision 0.88 (15 of 17 flagged claims are weak), recall 1.00, exact agreement 0.88. The two false rejections are a "stayed normal" comparison and an onset taken from a pre-alert dip instead of the spike. The precision target (>= 0.90) is just missed; thresholds were not changed.
 - Claim test with the judge: claims are sent in groups of up to 5 from the same case and fault (the judge's normal batch size), to fit the Groq daily quota. For H1b, the hybrid's share of judge requests is measured as the share of claims it sends to the judge.
 
+## Train Ticket extension
+- Some Train Ticket trace rows have no duration, stored as a nullable integer that RCAEval's `trace_series` cannot convert. Durations are cast to float first, which is how RCAEval's own CSV loading stores them; Online Boutique results are unchanged.
+- Multi-source BARO cannot score a case whose logs start only after the fault (no pre-fault window for RCAEval's scaler), e.g. c28301. Such a case gets an empty ranking and counts as wrong.
+
+- Train Ticket repetitions 2 and 3 were added with `investigator/data/add_train_ticket.py` (new IDs, seed 43). The leakage scan was clean. After preprocessing and rebuilding the store, the 120 old cases had exactly the same rows and Test A scores did not change.
+- The internet dropped on the night of Dec 3; one S2 request hung for about 10 hours. A retry loop reran failed cases until every method had all 90. Cases where the model gave no valid answer were kept as "no answer", not rerun.
+- The Groq daily cap in the client can be raised with `GROQ_TPD`. Groq's real limit is a rolling 24 hours, so the local per-day counter was too strict; Groq itself refuses when the limit is reached.
+- S1 vs S2 accuracy was not a planned test. It is reported as exploratory because it was the largest gap on Train Ticket (14 cases right for S1 and wrong for S2, none the other way).
+
 ## Test A runs
 - The laptop slept on the night of Dec 2, which stalled the Test A runs. They were restarted on Dec 3 with a keep-awake script; finished cases were kept and cached replies reused.
