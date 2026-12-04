@@ -17,3 +17,4 @@ venv/
 .cache/
 llm_cache/
 results/backup_*/
+results/*.log
